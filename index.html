@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 제한 해제 · 합치기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --text: #16191f; --sub: #5c6470; --faint: #8a919c;
+    --line: #e3e7ec; --accent: #2f6bff; --accent-soft: #eaf0ff; --accent-press: #2357d6;
+    --ok: #17915a; --ok-soft: #e6f6ee; --bad: #d23c3c; --bad-soft: #fdeceb; --warn-soft: #fff6e0; --warn: #9a6a00;
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #181b21; --text: #eceef2; --sub: #a3aab5; --faint: #747c88;
+      --line: #2a2f37; --accent: #5b8cff; --accent-soft: #1d2740; --accent-press: #4a78e6;
+      --ok: #3cc585; --ok-soft: #14291f; --bad: #ff6b6b; --bad-soft: #321a1b; --warn-soft: #2e2611; --warn: #e0b54d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px; background: var(--bg); color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    -webkit-font-smoothing: antialiased; word-break: keep-all;
+  }
+  .card {
+    width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 22px; padding: 32px 28px 24px; box-shadow: 0 10px 40px rgba(20, 30, 50, .07);
+  }
+  header { margin-bottom: 22px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; margin-bottom: 16px;
+  }
+  h1 { font-size: 22px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .lead { margin: 0; color: var(--sub); font-size: 14.5px; line-height: 1.55; }
+
+  .drop {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 34px 16px; cursor: pointer;
+    transition: border-color .15s, background .15s; color: var(--sub); font-size: 14px;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop svg { color: var(--accent); }
+  .drop strong { color: var(--text); font-size: 15.5px; font-weight: 600; }
+  .drop small { color: var(--faint); font-size: 12.5px; }
+  input[type=file] { display: none; }
+
+  
+  
+  
+  
+  
+  
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+
+  .notice { margin-top: 18px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; }
+  .notice.info { background: var(--accent-soft); color: var(--text); }
+  .notice.warn { background: var(--warn-soft); color: var(--text); }
+  .notice.err { background: var(--bad-soft); color: var(--text); }
+  .notice.ok { background: var(--ok-soft); color: var(--text); }
+  .notice b { font-weight: 700; }
+
+  
+  
+  
+  
+  
+
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 52px; margin-top: 20px;
+    border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 700;
+    cursor: pointer; text-decoration: none; transition: background .15s, transform .05s; }
+  .btn:hover { background: var(--accent-press); }
+  .btn:active { transform: scale(.99); }
+  .btn:disabled { background: var(--line); color: var(--faint); cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--sub); border: 1px solid var(--line); height: 46px; margin-top: 10px; font-size: 15px; font-weight: 600; }
+  .btn.ghost:hover { background: var(--bg); }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff;
+    animation: r .7s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+
+  .done { text-align: center; padding: 8px 0 0; }
+  .done .check { width: 56px; height: 56px; border-radius: 50%; background: var(--ok-soft); color: var(--ok);
+    display: grid; place-items: center; margin: 0 auto 14px; }
+  .done h2 { font-size: 19px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .done p { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.55; word-break: break-all; }
+
+  footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: flex-start;
+    color: var(--faint); font-size: 12.5px; line-height: 1.5; }
+  footer svg { flex: none; margin-top: 1px; }
+  [hidden] { display: none !important; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg); border-radius: 13px; margin-bottom: 14px; }
+  .seg button { height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--sub); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .drop.compact { flex-direction: row; justify-content: center; padding: 14px; gap: 8px; margin-top: 10px; }
+  .drop.compact strong { font-size: 14.5px; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .item { border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .item.err { border-color: var(--bad); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .ic { flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--bad-soft); color: var(--bad);
+    display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  .ic.num { background: var(--accent-soft); color: var(--accent); font-size: 15px; }
+  .meta { min-width: 0; flex: 1; }
+  .name { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--faint); font-size: 12.5px; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+  .tag { padding: 1px 7px; border-radius: 6px; font-weight: 600; font-size: 12px; }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.more { background: none; color: var(--accent); padding: 0; cursor: pointer; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; }
+  .acts { flex: none; display: flex; gap: 2px; }
+  .ib { width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--faint); cursor: pointer; display: grid; place-items: center; }
+  .ib:hover:not(:disabled) { background: var(--bg); color: var(--text); }
+  .ib:disabled { opacity: .3; cursor: default; }
+  .perms { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .perm { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 10px; font-size: 13px; background: var(--bg); color: var(--sub); }
+  .perm .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; }
+  .perm.locked { background: var(--bad-soft); color: var(--text); }
+  .perm.locked .dot { background: var(--bad); color: #fff; }
+  .perm.open .dot { background: var(--ok); color: #fff; }
+  .item .pwi { width: 100%; height: 42px; margin-top: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); color: var(--text); font: inherit; font-size: 14.5px; }
+  .item .pwi:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .item .emsg { margin-top: 8px; font-size: 13px; color: var(--bad); }
+  .hint { margin: 12px 2px 0; font-size: 13px; color: var(--sub); line-height: 1.5; }
+  .dl-btn { flex: none; height: 34px; padding: 0 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent);
+    font-size: 13.5px; font-weight: 700; text-decoration: none; display: grid; place-items: center; }
+  .done { margin-bottom: 18px; }
+
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/></svg>
+    </div>
+    <h1>PDF 제한 해제 · 합치기</h1>
+    <p class="lead">인쇄·복사·수정 제한을 풀거나, 여러 PDF를 하나로 합쳐 드려요.</p>
+  </header>
+
+  <!-- 작업 화면 -->
+  <section id="work">
+    <div class="seg" role="tablist">
+      <button type="button" id="m-each" class="on" role="tab">각각 제한 해제</button>
+      <button type="button" id="m-merge" role="tab">하나로 합치기</button>
+    </div>
+
+    <ul class="list" id="list"></ul>
+
+    <label class="drop" id="drop" for="file" tabindex="0">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3"/></svg>
+      <strong id="drop-title">PDF 파일 선택</strong>
+      <span id="drop-sub">여러 개를 한 번에 골라도 돼요 · 끌어다 놓기 가능</span>
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple>
+    </label>
+
+    <p class="hint" id="hint" hidden></p>
+    <button class="btn" id="go" type="button" disabled>파일을 추가해 주세요</button>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section id="result" hidden>
+    <div class="done">
+      <div class="check"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="r-title"></h2>
+      <p id="r-sub"></p>
+    </div>
+    <ul class="list" id="r-list"></ul>
+    <a class="btn" id="r-main" download></a>
+    <button class="btn ghost" id="again" type="button">처음으로</button>
+  </section>
+
+  <footer>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span>파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리돼요. 본인 소유이거나 편집 권한이 있는 문서에만 사용해 주세요.</span>
+  </footer>
+</main>
+
+<script>
+/* ===== PDF 표준 보안 처리기 복호화 (RC4 40/128, AES-128, AES-256 / R2~R6) ===== */
+const PdfUnlocker = (() => {
+  'use strict';
+  const L = () => window.PDFLib;
+
+  // ---------- 바이트 유틸 ----------
+  const concat = (...parts) => {
+    let n = 0; for (const p of parts) n += p.length;
+    const out = new Uint8Array(n); let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  };
+  const eq = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+
+  // ---------- MD5 ----------
+  const md5 = (() => {
+    const K = new Int32Array(64), S = [7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    return (msg) => {
+      const len = msg.length, nBlk = ((len + 8) >>> 6) + 1;
+      const buf = new Uint8Array(nBlk * 64); buf.set(msg); buf[len] = 0x80;
+      const bits = len * 8; const dv = new DataView(buf.buffer);
+      dv.setUint32(buf.length - 8, bits >>> 0, true); dv.setUint32(buf.length - 4, Math.floor(bits / 4294967296), true);
+      let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+      const M = new Int32Array(16);
+      for (let off = 0; off < buf.length; off += 64) {
+        for (let j = 0; j < 16; j++) M[j] = dv.getInt32(off + j * 4, true);
+        let A = a0, B = b0, C = c0, D = d0;
+        for (let i = 0; i < 64; i++) {
+          let F, g;
+          if (i < 16) { F = (B & C) | (~B & D); g = i; }
+          else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15; }
+          else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) & 15; }
+          else { F = C ^ (B | ~D); g = (7 * i) & 15; }
+          const s = S[(i >> 4) * 4 + (i & 3)];
+          const t = (A + F + K[i] + M[g]) | 0;
+          A = D; D = C; C = B; B = (B + ((t << s) | (t >>> (32 - s)))) | 0;
+        }
+        a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+      }
+      const out = new Uint8Array(16); const o = new DataView(out.buffer);
+      o.setInt32(0, a0, true); o.setInt32(4, b0, true); o.setInt32(8, c0, true); o.setInt32(12, d0, true);
+      return out;
+    };
+  })();
+
+  // ---------- RC4 ----------
+  const rc4 = (key, data) => {
+    const S = new Uint8Array(256); for (let i = 0; i < 256; i++) S[i] = i;
+    for (let i = 0, j = 0; i < 256; i++) { j = (j + S[i] + key[i % key.length]) & 255; const t = S[i]; S[i] = S[j]; S[j] = t; }
+    const out = new Uint8Array(data.length);
+    for (let k = 0, i = 0, j = 0; k < data.length; k++) {
+      i = (i + 1) & 255; j = (j + S[i]) & 255; const t = S[i]; S[i] = S[j]; S[j] = t;
+      out[k] = data[k] ^ S[(S[i] + S[j]) & 255];
+    }
+    return out;
+  };
+
+  // ---------- AES 복호화 (동기, 128/256비트 키) ----------
+  const AES = (() => {
+    const sbox = new Uint8Array(256), inv = new Uint8Array(256);
+    const xt = (a) => ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff;
+    const mul = (a, b) => { let r = 0; while (b) { if (b & 1) r ^= a; a = xt(a); b >>= 1; } return r; };
+    // GF(2^8) 역원으로 S-box 생성
+    for (let x = 0; x < 256; x++) {
+      let invx = 0; if (x) for (let y = 1; y < 256; y++) if (mul(x, y) === 1) { invx = y; break; }
+      let s = invx, r = invx;
+      for (let k = 0; k < 4; k++) { r = ((r << 1) | (r >> 7)) & 0xff; s ^= r; }
+      sbox[x] = s ^ 0x63; inv[s ^ 0x63] = x;
+    }
+    const m9 = new Uint8Array(256), m11 = new Uint8Array(256), m13 = new Uint8Array(256), m14 = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) { m9[i] = mul(i, 9); m11[i] = mul(i, 11); m13[i] = mul(i, 13); m14[i] = mul(i, 14); }
+
+    const expand = (key) => {
+      const Nk = key.length / 4, Nr = Nk + 6, w = new Uint8Array(16 * (Nr + 1));
+      w.set(key); let rcon = 1;
+      for (let i = Nk; i < 4 * (Nr + 1); i++) {
+        let t = [w[4*i-4], w[4*i-3], w[4*i-2], w[4*i-1]];
+        if (i % Nk === 0) { t = [sbox[t[1]] ^ rcon, sbox[t[2]], sbox[t[3]], sbox[t[0]]]; rcon = xt(rcon); }
+        else if (Nk > 6 && i % Nk === 4) t = t.map((b) => sbox[b]);
+        for (let j = 0; j < 4; j++) w[4*i+j] = w[4*(i-Nk)+j] ^ t[j];
+      }
+      return { w, Nr };
+    };
+    const decBlock = ({ w, Nr }, inp, out, oo) => {
+      const s = new Uint8Array(16), t = new Uint8Array(16);
+      for (let i = 0; i < 16; i++) s[i] = inp[i] ^ w[16 * Nr + i];
+      for (let round = Nr - 1; round >= 0; round--) {
+        for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) t[r + 4 * c] = inv[s[r + 4 * ((c - r + 4) & 3)]];
+        const rk = 16 * round;
+        for (let i = 0; i < 16; i++) t[i] ^= w[rk + i];
+        if (round === 0) { out.set(t, oo); return; }
+        for (let c = 0; c < 4; c++) {
+          const a0 = t[4*c], a1 = t[4*c+1], a2 = t[4*c+2], a3 = t[4*c+3];
+          s[4*c]   = m14[a0] ^ m11[a1] ^ m13[a2] ^ m9[a3];
+          s[4*c+1] = m9[a0] ^ m14[a1] ^ m11[a2] ^ m13[a3];
+          s[4*c+2] = m13[a0] ^ m9[a1] ^ m14[a2] ^ m11[a3];
+          s[4*c+3] = m11[a0] ^ m13[a1] ^ m9[a2] ^ m14[a3];
+        }
+      }
+    };
+    // CBC, 패딩 처리 없음
+    const cbcDecrypt = (key, iv, data) => {
+      const ks = expand(key), n = data.length - (data.length % 16), out = new Uint8Array(n);
+      let prev = iv;
+      for (let o = 0; o < n; o += 16) {
+        const blk = data.subarray(o, o + 16);
+        decBlock(ks, blk, out, o);
+        for (let i = 0; i < 16; i++) out[o + i] ^= prev[i];
+        prev = blk;
+      }
+      return out;
+    };
+    return { cbcDecrypt };
+  })();
+
+  // PDF 방식 AES: 앞 16바이트 IV + PKCS#5 패딩
+  const aesPdf = (key, data) => {
+    if (data.length < 32) return new Uint8Array(0);
+    const out = AES.cbcDecrypt(key, data.subarray(0, 16), data.subarray(16));
+    const p = out[out.length - 1];
+    if (p >= 1 && p <= 16 && p <= out.length) {
+      let ok = true; for (let i = 1; i <= p; i++) if (out[out.length - i] !== p) { ok = false; break; }
+      if (ok) return out.subarray(0, out.length - p);
+    }
+    return out;
+  };
+
+  // ---------- 키 계산 ----------
+  const PAD = Uint8Array.from([0x28,0xBF,0x4E,0x5E,0x4E,0x75,0x8A,0x41,0x64,0x00,0x4E,0x56,0xFF,0xFA,0x01,0x08,0x2E,0x2E,0x00,0xB6,0xD0,0x68,0x3E,0x80,0x2F,0x0C,0xA9,0xFE,0x64,0x53,0x69,0x7A]);
+  const padPw = (pw) => { const o = new Uint8Array(32), n = Math.min(32, pw.length); o.set(pw.subarray(0, n)); o.set(PAD.subarray(0, 32 - n), n); return o; };
+  const latin1 = (s) => Uint8Array.from(Array.from(s), (c) => c.charCodeAt(0) & 0xff);
+
+  const keyR4 = (padded, E, n) => {
+    const P = E.P, pb = Uint8Array.of(P & 255, (P >> 8) & 255, (P >> 16) & 255, (P >>> 24) & 255);
+    let h = md5(concat(padded, E.O.subarray(0, 32), pb, E.id0, (E.R >= 4 && !E.encMeta) ? Uint8Array.of(255,255,255,255) : new Uint8Array(0)));
+    if (E.R >= 3) for (let i = 0; i < 50; i++) h = md5(h.subarray(0, n));
+    return h.slice(0, n);
+  };
+  const checkUserR4 = (key, E) => {
+    if (E.R === 2) return eq(rc4(key, PAD), E.U.subarray(0, 32));
+    let x = rc4(key, md5(concat(PAD, E.id0)));
+    for (let i = 1; i <= 19; i++) x = rc4(key.map((b) => b ^ i), x);
+    return eq(x.subarray(0, 16), E.U.subarray(0, 16));
+  };
+  const ownerToUserR4 = (pw, E, n) => {
+    let h = md5(padPw(pw));
+    if (E.R >= 3) for (let i = 0; i < 50; i++) h = md5(h);
+    const key = h.subarray(0, n);
+    if (E.R === 2) return rc4(key, E.O.subarray(0, 32));
+    let x = E.O.subarray(0, 32);
+    for (let i = 19; i >= 0; i--) x = rc4(key.map((b) => b ^ i), x);
+    return x;
+  };
+
+  const sha = async (alg, d) => new Uint8Array(await crypto.subtle.digest(alg, d));
+  const aes128CbcEnc = async (key, iv, data) => {
+    const k = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['encrypt']);
+    return new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, k, data)).subarray(0, data.length);
+  };
+  const hash2B = async (pw, salt, udata, R) => {
+    let K = await sha('SHA-256', concat(pw, salt, udata));
+    if (R === 5) return K;
+    for (let i = 0; ; ) {
+      const one = concat(pw, K, udata), K1 = new Uint8Array(one.length * 64);
+      for (let j = 0; j < 64; j++) K1.set(one, j * one.length);
+      const E = await aes128CbcEnc(K.subarray(0, 16), K.subarray(16, 32), K1);
+      let s = 0; for (let j = 0; j < 16; j++) s += E[j];
+      K = await sha(['SHA-256', 'SHA-384', 'SHA-512'][s % 3], E);
+      i++;
+      if (i >= 64 && E[E.length - 1] <= i - 32) break;
+    }
+    return K.subarray(0, 32);
+  };
+
+  // 비밀번호 → 파일 키 (실패하면 null)
+  const fileKey = async (E, password) => {
+    if (E.R >= 5) {
+      const pw = new TextEncoder().encode(password.normalize('NFKC')).subarray(0, 127);
+      const none = new Uint8Array(0), U48 = E.U.subarray(0, 48), zero = new Uint8Array(16);
+      if (eq(await hash2B(pw, E.U.subarray(32, 40), none, E.R), E.U.subarray(0, 32)))
+        return AES.cbcDecrypt(await hash2B(pw, E.U.subarray(40, 48), none, E.R), zero, E.UE.subarray(0, 32));
+      if (eq(await hash2B(pw, E.O.subarray(32, 40), U48, E.R), E.O.subarray(0, 32)))
+        return AES.cbcDecrypt(await hash2B(pw, E.O.subarray(40, 48), U48, E.R), zero, E.OE.subarray(0, 32));
+      return null;
+    }
+    const n = E.keyLen;
+    const cands = [latin1(password)];
+    if (/[^\x00-\xff]/.test(password)) cands.push(new TextEncoder().encode(password)); // 한글 비밀번호 대비
+    for (const pw of cands) {
+      let k = keyR4(padPw(pw), E, n);
+      if (checkUserR4(k, E)) return k;
+      if (password) { k = keyR4(ownerToUserR4(pw, E, n), E, n); if (checkUserR4(k, E)) return k; }
+    }
+    return null;
+  };
+
+  // ---------- 암호화 정보 읽기 ----------
+  const bytesOf = (o) => (o && o.asBytes ? o.asBytes() : new Uint8Array(0));
+  const num = (o, d) => (o && o.asNumber ? o.asNumber() : d);
+
+  const readEncrypt = (ctx) => {
+    const { PDFName, PDFRef, PDFDict, PDFArray } = L();
+    const t = ctx.trailerInfo; let ref = null, d = t.Encrypt;
+    if (!d) return null;
+    if (d instanceof PDFRef) { ref = d; d = ctx.lookup(d); }
+    if (!(d instanceof PDFDict)) throw new Error('BROKEN');
+    const g = (k) => d.get(PDFName.of(k));
+    const filter = g('Filter');
+    if (!filter || filter.asString() !== '/Standard') throw new Error('UNSUPPORTED');
+    const V = num(g('V'), 0), R = num(g('R'), 2);
+    let id0 = new Uint8Array(0);
+    const ID = t.ID instanceof PDFRef ? ctx.lookup(t.ID) : t.ID;
+    if (ID instanceof PDFArray && ID.size() > 0) id0 = bytesOf(ID.get(0));
+    const encMetaObj = g('EncryptMetadata');
+    const E = {
+      ref, V, R, P: num(g('P'), -1) | 0, O: bytesOf(g('O')), U: bytesOf(g('U')),
+      OE: bytesOf(g('OE')), UE: bytesOf(g('UE')), id0,
+      encMeta: !(encMetaObj && encMetaObj.toString() === 'false'),
+    };
+    const method = (name) => {
+      if (!name || name.asString() === '/Identity') return 'none';
+      const cf = g('CF'); const f = cf && cf.get && cf.get(name);
+      const cfm = f && f.get(PDFName.of('CFM')); const m = cfm ? cfm.asString() : '/None';
+      return { '/V2': 'rc4', '/AESV2': 'aes', '/AESV3': 'aes256', '/None': 'none' }[m] || 'unknown';
+    };
+    if (V >= 4) { E.stm = method(g('StmF')); E.str = method(g('StrF')); }
+    else E.stm = E.str = 'rc4';
+    if (E.stm === 'unknown' || E.str === 'unknown' || ![1, 2, 4, 5].includes(V) || R < 2 || R > 6) throw new Error('UNSUPPORTED');
+    E.keyLen = V >= 5 ? 32 : V === 4 ? 16 : V === 1 ? 5 : Math.min(16, Math.max(5, num(g('Length'), 40) / 8));
+    const algo = { rc4: E.keyLen === 5 ? 'RC4 40비트' : 'RC4 128비트', aes: 'AES 128비트', aes256: 'AES 256비트', none: '암호화 없음' };
+    E.algoName = algo[E.stm] || algo[E.str];
+    return E;
+  };
+
+  const permsOf = (P, R) => {
+    const bit = (n) => ((P >>> (n - 1)) & 1) === 1;
+    const list = [
+      ['print', '인쇄', bit(3)],
+      ['modify', '내용 수정', bit(4)],
+      ['copy', '내용 복사', bit(5)],
+      ['annot', '주석·메모', bit(6)],
+    ];
+    if (R >= 3) list.push(['form', '양식 입력', bit(9) || bit(6)], ['assemble', '페이지 추가·삭제', bit(11) || bit(4)]);
+    return list.map(([id, label, allowed]) => ({ id, label, allowed }));
+  };
+
+  // ---------- pdf-lib 파서 훅 ----------
+  let hookState = null;
+  const withHooks = async (state, fn) => {
+    const { PDFParser, PDFObjectStreamParser, PDFContext } = L();
+    const oHdr = PDFParser.prototype.parseIndirectObjectHeader;
+    const oFor = PDFObjectStreamParser.forStream;
+    const oAssign = PDFContext.prototype.assign;
+    hookState = state; state.inObjStm = 0;
+    PDFParser.prototype.parseIndirectObjectHeader = function () { const r = oHdr.call(this); state.lastRef = r; return r; };
+    PDFObjectStreamParser.forStream = function (raw, tick) {
+      if (state.skipObjStm) return { parseIntoContext: async () => {} };
+      if (state.decrypt) raw.contents = state.decrypt.stream(raw.contents, state.lastRef);
+      const p = oFor.call(this, raw, tick), run = p.parseIntoContext.bind(p);
+      p.parseIntoContext = async () => { state.inObjStm++; try { return await run(); } finally { state.inObjStm--; } };
+      return p;
+    };
+    PDFContext.prototype.assign = function (ref, obj) {
+      if (state.decrypt && !state.inObjStm && !(state.encRef && ref.objectNumber === state.encRef.objectNumber))
+        obj = state.decrypt.object(obj, ref);
+      return oAssign.call(this, ref, obj);
+    };
+    try { return await fn(); }
+    finally {
+      PDFParser.prototype.parseIndirectObjectHeader = oHdr;
+      PDFObjectStreamParser.forStream = oFor;
+      PDFContext.prototype.assign = oAssign;
+      hookState = null;
+    }
+  };
+
+  const makeDecryptor = (E, key) => {
+    const { PDFName, PDFDict, PDFArray, PDFString, PDFHexString, PDFRawStream } = L();
+    const objKey = (ref, m) => {
+      if (m === 'aes256') return key;
+      const n = ref.objectNumber, g = ref.generationNumber;
+      const h = md5(concat(key, Uint8Array.of(n & 255, (n >> 8) & 255, (n >> 16) & 255, g & 255, (g >> 8) & 255),
+        m === 'aes' ? Uint8Array.of(0x73, 0x41, 0x6c, 0x54) : new Uint8Array(0)));
+      return h.subarray(0, Math.min(key.length + 5, 16));
+    };
+    const dec = (data, ref, m) => (m === 'none' ? data : m === 'rc4' ? rc4(objKey(ref, m), data) : aesPdf(objKey(ref, m), data));
+    const toHex = (b) => { let s = ''; for (const x of b) s += (x < 16 ? '0' : '') + x.toString(16); return PDFHexString.of(s); };
+    const walk = (o, ref) => {
+      if (o instanceof PDFString || o instanceof PDFHexString) return toHex(dec(o.asBytes(), ref, E.str));
+      if (o instanceof PDFDict) {
+        const isSig = o.get(PDFName.of('ByteRange')) !== undefined;
+        for (const [k, v] of o.entries()) {
+          if (isSig && k === PDFName.of('Contents')) continue;
+          const nv = walk(v, ref); if (nv !== v) o.set(k, nv);
+        }
+        return o;
+      }
+      if (o instanceof PDFArray) { for (let i = 0; i < o.size(); i++) { const v = o.get(i), nv = walk(v, ref); if (nv !== v) o.set(i, nv); } return o; }
+      return o;
+    };
+    const XRef = PDFName.of('XRef'), Meta = PDFName.of('Metadata'), Type = PDFName.of('Type');
+    return {
+      stream: (bytes, ref) => dec(bytes, ref, E.stm),
+      object: (o, ref) => {
+        if (o instanceof PDFRawStream) {
+          const t = o.dict.get(Type);
+          if (t === XRef) return o;
+          walk(o.dict, ref);
+          if (!(t === Meta && !E.encMeta)) o.contents = dec(o.contents, ref, E.stm);
+          return o;
+        }
+        return walk(o, ref);
+      },
+    };
+  };
+
+  // ---------- 공개 API ----------
+  const loadOpts = { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false };
+
+  async function analyze(bytes) {
+    const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+    if (!head.includes('%PDF-')) throw new Error('NOT_PDF');
+    const state = { skipObjStm: true };
+    const doc = await withHooks(state, () => L().PDFDocument.load(bytes, loadOpts));
+    const E = readEncrypt(doc.context);
+    if (!E) return { encrypted: false };
+    const emptyKey = await fileKey(E, '');
+    return { encrypted: true, E, needsPassword: !emptyKey, algo: E.algoName, perms: permsOf(E.P, E.R) };
+  }
+
+  // 제한이 풀린 PDFDocument 반환 (암호화 안 된 파일은 그냥 열기) — 합치기용
+  async function openDoc(bytes, info, password = '') {
+    if (!info.encrypted) return L().PDFDocument.load(bytes, loadOpts);
+    return L().PDFDocument.load(await unlock(bytes, info, password), loadOpts);
+  }
+
+  async function unlock(bytes, info, password = '') {
+    const E = info.E;
+    const key = await fileKey(E, password);
+    if (!key) throw new Error(password ? 'WRONG_PASSWORD' : 'NEED_PASSWORD');
+    const state = { decrypt: makeDecryptor(E, key), encRef: E.ref };
+    const doc = await withHooks(state, () => L().PDFDocument.load(bytes, loadOpts));
+    delete doc.context.trailerInfo.Encrypt;
+    if (E.ref) doc.context.delete(E.ref);
+    if (doc.getPageCount() < 1) throw new Error('BROKEN');
+    return doc.save({ useObjectStreams: true });
+  }
+
+  // 여러 PDF를 순서대로 하나로 합치기. docs: PDFDocument[]
+  async function merge(docs) {
+    const out = await L().PDFDocument.create();
+    for (const d of docs) {
+      const pages = await out.copyPages(d, d.getPageIndices());
+      pages.forEach((p) => out.addPage(p));
+    }
+    return { bytes: await out.save({ useObjectStreams: true }), pages: out.getPageCount() };
+  }
+
+  // ---------- ZIP (무압축, UTF-8 파일명) ----------
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) { // [{name, bytes}]
+    const enc = new TextEncoder(), now = new Date();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const parts = [], central = []; let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.bytes), sz = f.bytes.length;
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true);
+      h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true);
+      c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), name, f.bytes);
+      central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + sz;
+    }
+    const cdSize = central.reduce((s, p) => s + p.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    return concat(...parts, ...central, new Uint8Array(e.buffer));
+  }
+
+  return { analyze, unlock, openDoc, merge, zip, _t: { md5, rc4, AES } };
+})();
+
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const svg = (d, w = 2.2) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const I = {
+    up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+    lockX: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    ok: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    dl: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>',
+  };
+  const ERR = {
+    NOT_PDF: 'PDF 파일이 아니에요.',
+    UNSUPPORTED: '지원하지 않는 보안 방식이에요 (인증서·DRM 보안).',
+    BROKEN: '손상되었거나 읽을 수 없는 파일이에요.',
+    WRONG_PASSWORD: '비밀번호가 맞지 않아요.',
+    NEED_PASSWORD: '열람 비밀번호를 입력해 주세요.',
+  };
+  const errText = (e) => ERR[e && e.message] || '처리 중 오류가 발생했어요.';
+  const fmtSize = (n) => (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toFixed(1) + ' MB');
+  const base = (name) => name.replace(/\.pdf$/i, '');
+
+  let items = [], mode = 'each', seq = 0, busy = false, urls = [];
+  const fileInput = $('file'), drop = $('drop'), go = $('go');
+
+  if (!window.PDFLib) {
+    drop.style.pointerEvents = 'none'; drop.style.opacity = '.5';
+    $('hint').hidden = false;
+    $('hint').innerHTML = '<span style="color:var(--bad)">필요한 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</span>';
+  }
+
+  // ---------- 렌더링 ----------
+  function tagsFor(it) {
+    if (it.state === 'loading') return '<span>분석 중…</span>';
+    if (it.state === 'error') return '';
+    const i = it.info;
+    if (!i.encrypted) return '<span class="tag ok">제한 없음</span>';
+    const locked = i.perms.filter((p) => !p.allowed);
+    let h = '';
+    if (i.needsPassword) h += '<span class="tag warn">열람 비밀번호</span>';
+    if (locked.length) h += `<span class="tag bad">${locked.length}개 제한</span>`;
+    else if (!i.needsPassword) h += '<span class="tag ok">권한 제한 없음</span>';
+    h += `<button class="tag more" data-act="more">${it.open ? '접기' : '자세히'}</button>`;
+    return h;
+  }
+
+  function render() {
+    const merge = mode === 'merge';
+    $('m-each').classList.toggle('on', !merge); $('m-merge').classList.toggle('on', merge);
+    $('list').innerHTML = items.map((it, idx) => `
+      <li class="item ${it.err ? 'err' : ''}" data-id="${it.id}">
+        <div class="row">
+          <div class="ic ${merge ? 'num' : ''}">${merge ? idx + 1 : 'PDF'}</div>
+          <div class="meta">
+            <div class="name">${esc(it.file.name)}</div>
+            <div class="sub"><span>${fmtSize(it.file.size)}</span>${tagsFor(it)}</div>
+          </div>
+          <div class="acts">
+            ${merge ? `<button class="ib" data-act="up" aria-label="위로" ${idx === 0 ? 'disabled' : ''}>${I.up}</button>
+                       <button class="ib" data-act="down" aria-label="아래로" ${idx === items.length - 1 ? 'disabled' : ''}>${I.down}</button>` : ''}
+            <button class="ib" data-act="rm" aria-label="빼기">${I.x}</button>
+          </div>
+        </div>
+        ${it.open && it.info && it.info.encrypted ? `<div class="perms">${it.info.perms.map((p) =>
+          `<div class="perm ${p.allowed ? 'open' : 'locked'}"><span class="dot">${p.allowed ? I.ok : I.lockX}</span>${p.label}</div>`).join('')}</div>` : ''}
+        ${it.info && it.info.needsPassword ? `<input class="pwi" type="password" data-act="pw" placeholder="열람 비밀번호" autocomplete="off" value="${esc(it.pw)}">` : ''}
+        ${it.err ? `<div class="emsg">${esc(it.err)}</div>` : ''}
+      </li>`).join('');
+
+    const has = items.length > 0;
+    drop.classList.toggle('compact', has);
+    $('drop-title').textContent = has ? '파일 추가' : 'PDF 파일 선택';
+    $('drop-sub').hidden = has;
+    drop.querySelector('svg').style.display = has ? 'none' : '';
+    updateButton();
+  }
+
+  function updateButton() {
+    if (busy) return;
+    const loading = items.some((i) => i.state === 'loading');
+    const usable = items.filter((i) => i.state === 'ready');
+    const hint = $('hint');
+    hint.hidden = true;
+    let label, ok = false;
+    if (!items.length) label = '파일을 추가해 주세요';
+    else if (loading) label = '파일 분석 중…';
+    else if (mode === 'each') {
+      const targets = usable.filter((i) => i.info.encrypted);
+      ok = targets.length > 0;
+      label = ok ? `${targets.length}개 파일 제한 해제` : '해제할 제한이 없어요';
+      if (usable.length && usable.length > targets.length) {
+        hint.hidden = false; hint.textContent = '‘제한 없음’ 파일은 건너뛰어요.';
+      }
+    } else {
+      ok = usable.length >= 2 && usable.length === items.length;
+      label = usable.length >= 2 ? `${usable.length}개 파일 합치기` : '2개 이상 추가해 주세요';
+      hint.hidden = false;
+      hint.textContent = items.some((i) => i.state === 'error')
+        ? '오류가 난 파일을 빼야 합칠 수 있어요.'
+        : '위아래 버튼으로 순서를 바꿀 수 있어요. 제한도 함께 풀려요.';
+    }
+    go.disabled = !ok; go.textContent = label;
+  }
+
+  // ---------- 파일 추가 ----------
+  async function add(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    for (const f of files) items.push({ id: ++seq, file: f, state: 'loading', pw: '', open: false, err: '' });
+    render();
+    for (const it of items.filter((i) => i.state === 'loading')) {
+      try {
+        it.bytes = new Uint8Array(await it.file.arrayBuffer());
+        it.info = await PdfUnlocker.analyze(it.bytes);
+        it.state = 'ready';
+      } catch (e) { console.error(e); it.state = 'error'; it.err = errText(e); }
+      if (items.includes(it)) render();
+    }
+  }
+
+  // ---------- 실행 ----------
+  const setProgress = (t) => { go.disabled = true; go.innerHTML = `<span class="spin"></span>${t}`; };
+
+  async function run() {
+    busy = true;
+    try {
+      if (mode === 'each') await runEach();
+      else await runMerge();
+    } finally {
+      busy = false;
+      if ($('result').hidden) render(); // 작업 화면에 남아 있으면 오류 표시·버튼 복구
+    }
+  }
+
+  async function runEach() {
+    const targets = items.filter((i) => i.state === 'ready' && i.info.encrypted);
+    const results = [];
+    for (let k = 0; k < targets.length; k++) {
+      const it = targets[k];
+      setProgress(`제한 해제 중 ${k + 1}/${targets.length}`);
+      try {
+        const out = await PdfUnlocker.unlock(it.bytes, it.info, it.pw);
+        results.push({ name: base(it.file.name) + '_제한해제.pdf', bytes: out });
+        it.err = '';
+      } catch (e) { console.error(e); it.err = errText(e); results.push({ name: it.file.name, error: it.err }); }
+    }
+    const good = results.filter((r) => !r.error);
+    if (!good.length) { render(); return; }
+    // 같은 이름 겹치지 않게
+    const seen = {};
+    good.forEach((r) => { const n = r.name; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) r.name = n.replace(/\.pdf$/, ` (${seen[n]}).pdf`); });
+    showResult(results, good);
+  }
+
+  async function runMerge() {
+    const docs = [];
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k];
+      setProgress(`파일 여는 중 ${k + 1}/${items.length}`);
+      try { docs.push(await PdfUnlocker.openDoc(it.bytes, it.info, it.pw)); it.err = ''; }
+      catch (e) { console.error(e); it.err = errText(e); }
+    }
+    if (items.some((i) => i.err)) return false;
+    setProgress('합치는 중…');
+    try {
+      const { bytes, pages } = await PdfUnlocker.merge(docs);
+      const name = items.length > 1 ? `${base(items[0].file.name)}_외${items.length - 1}개_합본.pdf` : base(items[0].file.name) + '.pdf';
+      showMerged(name, bytes, pages);
+      return true;
+    } catch (e) { console.error(e); $('hint').hidden = false; $('hint').textContent = '합치는 중 오류가 발생했어요. 손상된 파일이 있는지 확인해 주세요.'; return false; }
+  }
+
+  const makeUrl = (bytes, type = 'application/pdf') => { const u = URL.createObjectURL(new Blob([bytes], { type })); urls.push(u); return u; };
+
+  function showResult(results, good) {
+    const failN = results.length - good.length;
+    $('r-title').textContent = `${good.length}개 파일 제한 해제 완료`;
+    $('r-sub').textContent = failN ? `${failN}개는 실패했어요. 비밀번호를 확인해 주세요.` : '아래에서 파일을 받으세요.';
+    $('r-list').innerHTML = results.map((r) => r.error
+      ? `<li class="item err"><div class="row"><div class="ic">PDF</div><div class="meta"><div class="name">${esc(r.name)}</div><div class="sub" style="color:var(--bad)">${esc(r.error)}</div></div></div></li>`
+      : `<li class="item"><div class="row"><div class="ic">PDF</div><div class="meta"><div class="name">${esc(r.name)}</div><div class="sub">${fmtSize(r.bytes.length)}</div></div>
+           <a class="dl-btn" href="${makeUrl(r.bytes)}" download="${esc(r.name)}">받기</a></div></li>`).join('');
+    const main = $('r-main');
+    if (good.length > 1) {
+      main.href = makeUrl(PdfUnlocker.zip(good), 'application/zip');
+      main.download = `PDF_제한해제_${good.length}개.zip`;
+      main.innerHTML = `${I.dl} ZIP으로 한번에 받기`;
+      main.hidden = false;
+    } else main.hidden = true;
+    switchTo('result');
+    if (good.length === 1) $('r-list').querySelector('a.dl-btn').click();
+  }
+
+  function showMerged(name, bytes, pages) {
+    $('r-title').textContent = '하나로 합쳤어요';
+    $('r-sub').textContent = `${items.length}개 파일 · 총 ${pages}쪽`;
+    $('r-list').innerHTML = `<li class="item"><div class="row"><div class="ic">PDF</div><div class="meta"><div class="name">${esc(name)}</div><div class="sub">${fmtSize(bytes.length)}</div></div></div></li>`;
+    const main = $('r-main');
+    main.href = makeUrl(bytes); main.download = name; main.innerHTML = `${I.dl} 다시 다운로드`; main.hidden = false;
+    switchTo('result');
+    main.click();
+  }
+
+  function switchTo(view) { $('work').hidden = view !== 'work'; $('result').hidden = view !== 'result'; }
+
+  function reset() {
+    urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
+    items = []; fileInput.value = ''; switchTo('work'); render();
+  }
+
+  // ---------- 이벤트 ----------
+  fileInput.addEventListener('change', (e) => { add(e.target.files); fileInput.value = ''; });
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => add(e.dataTransfer.files));
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
+  $('m-each').addEventListener('click', () => { mode = 'each'; items.forEach((i) => i.state === 'ready' && (i.err = '')); render(); });
+  $('m-merge').addEventListener('click', () => { mode = 'merge'; items.forEach((i) => i.state === 'ready' && (i.err = '')); render(); });
+  $('again').addEventListener('click', reset);
+  go.addEventListener('click', () => { if (!busy) run(); });
+
+  $('list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]'); if (!btn || busy) return;
+    const li = btn.closest('.item'), idx = items.findIndex((i) => i.id === +li.dataset.id), it = items[idx];
+    const act = btn.dataset.act;
+    if (act === 'rm') items.splice(idx, 1);
+    else if (act === 'up' && idx > 0) [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
+    else if (act === 'down' && idx < items.length - 1) [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
+    else if (act === 'more') it.open = !it.open;
+    else return;
+    render();
+  });
+  $('list').addEventListener('input', (e) => {
+    if (e.target.dataset.act !== 'pw') return;
+    const it = items.find((i) => i.id === +e.target.closest('.item').dataset.id);
+    it.pw = e.target.value;
+  });
+  $('list').addEventListener('keydown', (e) => { if (e.target.dataset.act === 'pw' && e.key === 'Enter' && !go.disabled) run(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
