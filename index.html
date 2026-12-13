@@ -142,6 +142,9 @@
   .dl-btn { flex: none; height: 34px; padding: 0 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent);
     font-size: 13.5px; font-weight: 700; text-decoration: none; display: grid; place-items: center; }
   .done { margin-bottom: 18px; }
+  .btn.sub-btn { background: var(--accent-soft); color: var(--accent); margin-top: 10px; }
+  .btn.sub-btn:hover { filter: brightness(.97); background: var(--accent-soft); }
+  .hint b { color: var(--text); }
 
 </style>
 </head>
@@ -184,6 +187,7 @@
     </div>
     <ul class="list" id="r-list"></ul>
     <a class="btn" id="r-main" download></a>
+    <button class="btn sub-btn" id="to-merge" type="button" hidden></button>
     <button class="btn ghost" id="again" type="button">처음으로</button>
   </section>
 
@@ -608,7 +612,7 @@ const PdfUnlocker = (() => {
   const fmtSize = (n) => (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toFixed(1) + ' MB');
   const base = (name) => name.replace(/\.pdf$/i, '');
 
-  let items = [], mode = 'each', seq = 0, busy = false, urls = [];
+  let items = [], mode = 'each', seq = 0, busy = false, urls = [], carry = [];
   const fileInput = $('file'), drop = $('drop'), go = $('go');
 
   if (!window.PDFLib) {
@@ -622,6 +626,7 @@ const PdfUnlocker = (() => {
     if (it.state === 'loading') return '<span>분석 중…</span>';
     if (it.state === 'error') return '';
     const i = it.info;
+    if (it.unlocked) return '<span class="tag ok">제한 해제됨</span>';
     if (!i.encrypted) return '<span class="tag ok">제한 없음</span>';
     const locked = i.perms.filter((p) => !p.allowed);
     let h = '';
@@ -711,12 +716,13 @@ const PdfUnlocker = (() => {
 
   async function run() {
     busy = true;
+    let fail = false;
     try {
       if (mode === 'each') await runEach();
-      else await runMerge();
+      else fail = !(await runMerge());
     } finally {
       busy = false;
-      if ($('result').hidden) render(); // 작업 화면에 남아 있으면 오류 표시·버튼 복구
+      if (fail || !$('result').hidden === false) { render(); }
     }
   }
 
@@ -729,14 +735,19 @@ const PdfUnlocker = (() => {
       try {
         const out = await PdfUnlocker.unlock(it.bytes, it.info, it.pw);
         results.push({ name: base(it.file.name) + '_제한해제.pdf', bytes: out });
+        it.out = out;
         it.err = '';
-      } catch (e) { console.error(e); it.err = errText(e); results.push({ name: it.file.name, error: it.err }); }
+      } catch (e) { console.error(e); it.err = errText(e); it.out = null; results.push({ name: it.file.name, error: it.err }); }
     }
     const good = results.filter((r) => !r.error);
     if (!good.length) { render(); return; }
     // 같은 이름 겹치지 않게
     const seen = {};
     good.forEach((r) => { const n = r.name; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) r.name = n.replace(/\.pdf$/, ` (${seen[n]}).pdf`); });
+    // 합치기로 넘길 목록: 원래 순서 그대로, 해제된 파일 + 원래 제한 없던 파일 (실패한 파일 제외)
+    carry = items.filter((i) => i.state === 'ready' && (!i.info.encrypted || i.out)).map((i) => i.info.encrypted
+      ? { file: new File([i.out], i.file.name, { type: 'application/pdf' }), bytes: i.out, unlocked: true }
+      : { file: i.file, bytes: i.bytes, unlocked: false });
     showResult(results, good);
   }
 
@@ -775,6 +786,9 @@ const PdfUnlocker = (() => {
       main.innerHTML = `${I.dl} ZIP으로 한번에 받기`;
       main.hidden = false;
     } else main.hidden = true;
+    const tm = $('to-merge');
+    tm.hidden = carry.length < 2;
+    tm.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h8M8 12h8M8 18h8"/><path d="M4 6v12"/><path d="M20 6v12"/></svg> 이 ${carry.length}개 파일 하나로 합치기`;
     switchTo('result');
     if (good.length === 1) $('r-list').querySelector('a.dl-btn').click();
   }
@@ -793,7 +807,7 @@ const PdfUnlocker = (() => {
 
   function reset() {
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
-    items = []; fileInput.value = ''; switchTo('work'); render();
+    items = []; carry = []; fileInput.value = ''; switchTo('work'); render();
   }
 
   // ---------- 이벤트 ----------
@@ -808,6 +822,15 @@ const PdfUnlocker = (() => {
   $('m-each').addEventListener('click', () => { mode = 'each'; items.forEach((i) => i.state === 'ready' && (i.err = '')); render(); });
   $('m-merge').addEventListener('click', () => { mode = 'merge'; items.forEach((i) => i.state === 'ready' && (i.err = '')); render(); });
   $('again').addEventListener('click', reset);
+  // 해제 결과 → 합치기 모드로 이어서 (순서 조정 후 합치기)
+  $('to-merge').addEventListener('click', () => {
+    items = carry.map((c) => ({ id: ++seq, file: c.file, bytes: c.bytes, info: { encrypted: false }, state: 'ready',
+      unlocked: c.unlocked, pw: '', open: false, err: '' }));
+    carry = []; mode = 'merge'; switchTo('work'); render();
+    const h = $('hint'); h.hidden = false;
+    h.innerHTML = '<b>해제한 파일을 불러왔어요.</b> 위아래 버튼으로 순서를 정하고 합치기를 눌러 주세요. 파일을 더 추가해도 돼요.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   go.addEventListener('click', () => { if (!busy) run(); });
 
   $('list').addEventListener('click', (e) => {
